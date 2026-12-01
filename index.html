@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+     <meta charset="UTF-8">
+     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+     <link rel="stylesheet" href="./assets/css/all.min.css">
+     <link rel="stylesheet" href="./assets/css/style.css">
+     <title>تخته عطری</title>
+</head>
+
+<body>
+
+     <div class="container">
+          <div class="tools-area">
+               <div class="tools">
+                    <div class="eraser">
+                         <i class="fa fa-eraser"></i>
+                         <label>پاک کن</label>
+                    </div>
+                    <div class="brush">
+                         <i class="fa fa-paint-brush"></i>
+                         <label>قلم</label>
+                    </div>
+                    <div class="color">
+                         <i class="fa-palette"></i>
+                         <input type="color" id="color">
+                         <label class="color-label" for="color">رنگ قلم</label>
+                    </div>
+                    <div class="range-input">
+                         <input type="number" value="1" id="brush-width">
+                    </div>
+                    
+               </div>
+               <div class="buttons">
+                    <button class="save"><i class="fa fa-save"></i></button>
+                    <button class="clear"><i class="fa fa-trash"></i></button>
+               </div>
+
+          </div>
+          <div class="draw-area">
+               <canvas></canvas>
+          </div>
+     </div>
+
+     <script src="./assets/js/script.js"></script>
+</body>
+
+</html>
