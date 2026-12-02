@@ -1,49 +1,246 @@
+
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fa" dir="rtl">
 
 <head>
-     <meta charset="UTF-8">
-     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-     <link rel="stylesheet" href="./assets/css/all.min.css">
-     <link rel="stylesheet" href="./assets/css/style.css">
-     <title>تخته عطری</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تخته عطری | Atri Board</title>
+    <link rel="stylesheet" href="./assets/css/style.css">
 </head>
 
 <body>
 
-     <div class="container">
-          <div class="tools-area">
-               <div class="tools">
-                    <div class="eraser">
-                         <i class="fa fa-eraser"></i>
-                         <label>پاک کن</label>
-                    </div>
-                    <div class="brush">
-                         <i class="fa fa-paint-brush"></i>
-                         <label>قلم</label>
-                    </div>
-                    <div class="color">
-                         <i class="fa-palette"></i>
-                         <input type="color" id="color">
-                         <label class="color-label" for="color">رنگ قلم</label>
-                    </div>
-                    <div class="range-input">
-                         <input type="number" value="1" id="brush-width">
-                    </div>
-                    
-               </div>
-               <div class="buttons">
-                    <button class="save"><i class="fa fa-save"></i></button>
-                    <button class="clear"><i class="fa fa-trash"></i></button>
-               </div>
+    <main class="app">
 
-          </div>
-          <div class="draw-area">
-               <canvas></canvas>
-          </div>
-     </div>
+        <!-- Header -->
+        <header class="topbar">
+            <div class="brand">
+                <div class="brand-icon">آ</div>
+                <div>
+                    <h1>تخته عطری</h1>
+                    <span>Atri Board</span>
+                </div>
+            </div>
 
-     <script src="./assets/js/script.js"></script>
+            <div class="top-actions">
+                <button class="btn btn-light" id="undo" title="بازگشت">↶</button>
+                <button class="btn btn-light" id="redo" title="انجام مجدد">↷</button>
+                <button class="btn btn-danger" id="clear">پاک کردن بوم</button>
+                <button class="btn btn-primary" id="save">ذخیره طرح</button>
+            </div>
+        </header>
+
+        <!-- Toolbar -->
+        <section class="toolbar">
+
+            <div class="tool-group">
+                <span class="group-title">ابزارها</span>
+
+                <button class="tool active" data-tool="brush" title="قلم">
+                    <span>✎</span>
+                    <small>قلم</small>
+                </button>
+
+                <button class="tool" data-tool="eraser" title="پاک‌کن">
+                    <span>⌫</span>
+                    <small>پاک‌کن</small>
+                </button>
+
+                <button class="tool" data-tool="select" title="انتخاب">
+                    <span>↖</span>
+                    <small>انتخاب</small>
+                </button>
+            </div>
+
+            <div class="separator"></div>
+
+            <div class="tool-group shapes">
+                <span class="group-title">اشکال</span>
+
+                <button class="tool" data-tool="line" title="خط">
+                    <span>／</span>
+                    <small>خط</small>
+                </button>
+
+                <button class="tool" data-tool="rect" title="مستطیل">
+                    <span>▭</span>
+                    <small>مستطیل</small>
+                </button>
+
+                <button class="tool" data-tool="square" title="مربع">
+                    <span>□</span>
+                    <small>مربع</small>
+                </button>
+
+                <button class="tool" data-tool="circle" title="دایره">
+                    <span>◯</span>
+                    <small>دایره</small>
+                </button>
+            </div>
+
+            <div class="separator"></div>
+
+            <div class="tool-group">
+                <span class="group-title">افزودن</span>
+
+                <label class="tool upload-tool" for="image-upload">
+                    <span>▧</span>
+                    <small>افزودن عکس</small>
+                </label>
+
+                <input type="file" id="image-upload" accept="image/*" hidden>
+            </div>
+
+        </section>
+
+        <!-- Workspace -->
+        <section class="workspace">
+
+            <div class="board-wrapper">
+
+                <div class="board-heading">
+                    <div>
+                        <h2>بوم طراحی</h2>
+                        <span id="board-info">1200 × 800 پیکسل</span>
+                    </div>
+
+                    <div class="board-actions">
+                        <button class="btn btn-light" id="delete-image">
+                            حذف تصویر انتخاب‌شده
+                        </button>
+                    </div>
+                </div>
+
+                <div class="board-scroll">
+                    <div class="board" id="board">
+
+                        <canvas id="canvas"></canvas>
+
+                        <div id="image-layer"></div>
+
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Settings -->
+            <aside class="settings">
+
+                <div class="panel">
+                    <h3>تنظیمات ابزار</h3>
+
+                    <div class="setting-item">
+                        <label for="color">رنگ ابزار</label>
+
+                        <div class="color-control">
+                            <input type="color" id="color" value="#303030">
+                            <span id="color-value">#303030</span>
+                        </div>
+                    </div>
+
+                    <div class="setting-item">
+                        <div class="setting-label">
+                            <label for="brush-width">ضخامت قلم</label>
+                            <span id="width-value">4 px</span>
+                        </div>
+
+                        <input type="range" id="brush-width"
+                            min="1" max="100" value="4">
+                    </div>
+
+                    <div class="setting-item">
+                        <div class="setting-label">
+                            <label for="opacity">شفافیت</label>
+                            <span id="opacity-value">100%</span>
+                        </div>
+
+                        <input type="range" id="opacity"
+                            min="1" max="100" value="100">
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <h3>اندازه بوم</h3>
+
+                    <div class="dimensions">
+                        <div>
+                            <label for="board-width">عرض (px)</label>
+                            <input type="number" id="board-width"
+                                value="1200" min="100" max="5000">
+                        </div>
+
+                        <div>
+                            <label for="board-height">ارتفاع (px)</label>
+                            <input type="number" id="board-height"
+                                value="800" min="100" max="5000">
+                        </div>
+                    </div>
+
+                    <button class="btn btn-primary full-width" id="resize-board">
+                        اعمال اندازه جدید
+                    </button>
+                </div>
+
+                <div class="panel image-panel">
+                    <h3>تصویر انتخاب‌شده</h3>
+
+                    <p class="panel-description">
+                        برای جابه‌جایی یا تغییر اندازه، روی تصویر کلیک کن.
+                    </p>
+
+                    <div class="setting-item">
+                        <label for="image-width">عرض تصویر (px)</label>
+                        <input type="number" id="image-width" min="1">
+                    </div>
+
+                    <div class="setting-item">
+                        <label for="image-height">ارتفاع تصویر (px)</label>
+                        <input type="number" id="image-height" min="1">
+                    </div>
+
+                    <button class="btn btn-light full-width" id="apply-image-size">
+                        اعمال اندازه تصویر
+                    </button>
+                </div>
+
+                <div class="panel">
+                    <h3>خروجی گرفتن</h3>
+
+                    <div class="setting-item">
+                        <label for="format">فرمت تصویر</label>
+
+                        <select id="format">
+                            <option value="image/png">PNG</option>
+                            <option value="image/jpeg">JPG</option>
+                            <option value="image/webp">WebP</option>
+                        </select>
+                    </div>
+
+                    <div class="setting-item">
+                        <div class="setting-label">
+                            <label for="quality">کیفیت خروجی</label>
+                            <span id="quality-value">100%</span>
+                        </div>
+
+                        <input type="range" id="quality"
+                            min="10" max="100" value="100">
+                    </div>
+
+                    <button class="btn btn-primary full-width" id="export">
+                        دریافت تصویر
+                    </button>
+                </div>
+
+            </aside>
+
+        </section>
+
+        <footer class="footer">
+            ساخته شده توسط محمد عطری
+        </footer>
+
+    </main>
+    <script src="./assets/js/script.js"></script>
 </body>
-
 </html>
