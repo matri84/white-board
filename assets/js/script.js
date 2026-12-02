@@ -1,5 +1,5 @@
 const canvas = document.querySelector("#canvas");
-const ctx = canvas.getContext("2d");
+let ctx = canvas.getContext("2d");
 const board = document.querySelector("#board");
 const imageLayer = document.querySelector("#image-layer");
 
