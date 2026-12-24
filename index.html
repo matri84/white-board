@@ -1,245 +1,294 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>تخته عطری | Atri Board</title>
-    <link rel="stylesheet" href="./assets/css/style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تخته وایت‌برد</title>
+<style>
+:root{--bg:#e8ebf3;--panel:#fff;--ink:#1c2233;--mut:#6b7390;--line:#dde1ee;--acc:#1b2a6b;--accbg:#e7eafb}
+@media (prefers-color-scheme:dark){:root{--bg:#171a24;--panel:#242938;--ink:#eef0f8;--mut:#9aa2c0;--line:#343a50;--acc:#aab6ff;--accbg:#2f3760}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font-family:Vazirmatn,Tahoma,"Segoe UI",sans-serif;overflow:hidden;user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.bar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.grp{display:flex;align-items:center;gap:6px;padding:0 10px;border-inline-end:1px solid var(--line)}
+.grp:last-child{border:0}
+.btn{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:transparent;border-radius:12px;padding:8px 14px;font-size:14px;transition:.15s}
+.btn:hover{background:var(--accbg)}
+.btn.on{background:var(--accbg);border-color:var(--acc);color:var(--acc);font-weight:700}
+.btn.danger:hover{background:#fde8e8;border-color:#d62828;color:#d62828}
+.btn.pri{background:var(--acc);color:var(--panel);border-color:var(--acc);font-weight:700}
+.btn.pri:hover{opacity:.9}
+.btn:disabled{opacity:.4;cursor:default}
+.sw{width:34px;height:34px;border-radius:50%;border:3px solid var(--panel);box-shadow:0 0 0 1.5px var(--line);padding:0;transition:.15s}
+.sw.on{box-shadow:0 0 0 3px var(--acc);transform:scale(1.12)}
+.size{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)}
+.size input{width:130px;accent-color:var(--acc)}
+.size b{min-width:26px;color:var(--ink);text-align:center}
+#wrap{flex:1;position:relative;overflow:hidden}
+#stage{position:absolute;width:1600px;height:900px;transform-origin:0 0;background:#fff;border-radius:6px;box-shadow:0 10px 40px rgba(20,30,70,.22)}
+.page{position:absolute;inset:0;display:none}
+.page.on{display:block}
+.page canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.tl{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.tb{position:absolute;pointer-events:auto;padding:4px 8px;line-height:1.6;border:2px dashed transparent;border-radius:8px;min-width:60px}
+.tb:hover,.tb.sel{border-color:rgba(100,115,200,.55)}
+.txt{outline:none;white-space:pre;unicode-bidi:plaintext;text-align:start;min-height:1.6em;user-select:text;cursor:text}
+.ctl{position:absolute;top:-34px;inset-inline-start:0;display:none;gap:4px}
+.tb:hover .ctl,.tb.sel .ctl{display:flex}
+.ctl span{width:30px;height:30px;border-radius:8px;background:#1b2a6b;color:#fff;display:grid;place-items:center;font:16px sans-serif;cursor:grab;touch-action:none}
+.ctl .x{background:#d62828;cursor:pointer}
+#cur{position:absolute;border-radius:50%;pointer-events:none;display:none;z-index:5;transform:translate(-50%,-50%)}
+.pg{display:flex;align-items:center;justify-content:center;gap:10px;padding:8px;background:var(--panel);border-top:1px solid var(--line);flex-wrap:wrap}
+.pg .lbl{min-width:120px;text-align:center;font-weight:700}
+.pg .btn{padding:8px 12px}
+.dots{display:flex;gap:6px;max-width:34vw;overflow-x:auto;padding:4px}
+.dot{min-width:32px;height:32px;border-radius:9px;border:1px solid var(--line);background:transparent;font-size:13px}
+.dot.on{background:var(--acc);color:var(--panel);border-color:var(--acc)}
+#modal{position:fixed;inset:0;background:rgba(10,14,30,.5);display:none;place-items:center;z-index:50}
+#modal.on{display:grid}
+.box{background:var(--panel);padding:24px;border-radius:18px;width:min(92vw,360px);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.box p{margin:0 0 18px;font-size:16px;line-height:1.8}
+.box div{display:flex;gap:10px;justify-content:flex-start}
+#toast{position:fixed;bottom:76px;left:50%;transform:translateX(-50%);background:#1c2233;color:#fff;padding:10px 20px;border-radius:12px;display:none;z-index:60;font-size:14px}
+</style>
 </head>
-
 <body>
+<div class="bar">
+  <div class="grp">
+    <button class="btn on" data-tool="pen">✏️ قلم</button>
+    <button class="btn" data-tool="eraser">🧽 پاک‌کن</button>
+    <button class="btn" data-tool="text">🔤 متن</button>
+  </div>
+  <div class="grp" id="colors">
+    <button class="sw on" data-c="#1b2a6b" style="background:#1b2a6b" title="سرمه‌ای"></button>
+    <button class="sw" data-c="#d62828" style="background:#d62828" title="قرمز"></button>
+    <button class="sw" data-c="#111111" style="background:#111" title="مشکی"></button>
+  </div>
+  <div class="grp size"><span id="slbl">ضخامت</span><input type="range" id="size" min="1" max="30" value="5"><b id="sval">۵</b></div>
+  <div class="grp">
+    <button class="btn danger" id="clear">🗑️ پاک کردن کل تخته</button>
+  </div>
+  <div class="grp" style="margin-inline-start:auto">
+    <button class="btn pri" id="pdf">📄 دریافت PDF</button>
+  </div>
+</div>
 
-    <main class="app">
+<div id="wrap">
+  <div id="stage"><div id="cur"></div></div>
+</div>
 
-        <!-- Header -->
-        <header class="topbar">
-            <div class="brand">
-                <div class="brand-icon">آ</div>
-                <div>
-                    <h1>تخته عطری</h1>
-                    <span>Atri Board</span>
-                </div>
-            </div>
+<div class="pg">
+  <button class="btn" id="next" title="صفحه بعد">▶</button>
+  <div class="lbl" id="lbl"></div>
+  <button class="btn" id="prev" title="صفحه قبل">◀</button>
+  <div class="dots" id="dots"></div>
+  <button class="btn" id="add">➕ افزودن تخته</button>
+  <button class="btn danger" id="del">حذف صفحه</button>
+</div>
 
-            <div class="top-actions">
-                <button class="btn btn-light" id="undo" title="بازگشت">↶</button>
-                <button class="btn btn-light" id="redo" title="انجام مجدد">↷</button>
-                <button class="btn btn-danger" id="clear">پاک کردن بوم</button>
-                <button class="btn btn-primary" id="save">ذخیره طرح</button>
-            </div>
-        </header>
+<div id="modal"><div class="box"><p id="mq"></p><div><button class="btn pri" id="yes">بله</button><button class="btn" id="no">انصراف</button></div></div></div>
+<div id="toast"></div>
 
-        <!-- Toolbar -->
-        <section class="toolbar">
+<script>
+const W=1600,H=900,$=s=>document.querySelector(s);
+const fa=n=>String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
+const RANGE={pen:[1,30,'ضخامت'],eraser:[10,120,'اندازه پاک‌کن'],text:[14,100,'اندازه قلم']};
+const sizes={pen:5,eraser:40,text:32};
+let color='#1b2a6b',tool='pen',pages=[],cur=0,active=null,scale=1,drawing=false,last,mid;
+const stage=$('#stage'),wrap=$('#wrap'),curEl=$('#cur');
 
-            <div class="tool-group">
-                <span class="group-title">ابزارها</span>
+/* ---------- چیدمان تمام‌صفحه ---------- */
+function fit(){
+  const w=wrap.clientWidth-24,h=wrap.clientHeight-24;
+  scale=Math.min(w/W,h/H);
+  stage.style.transform=`scale(${scale})`;
+  stage.style.left=(wrap.clientWidth-W*scale)/2+'px';
+  stage.style.top=(wrap.clientHeight-H*scale)/2+'px';
+}
+addEventListener('resize',fit);
 
-                <button class="tool active" data-tool="brush" title="قلم">
-                    <span>✎</span>
-                    <small>قلم</small>
-                </button>
+const pt=e=>{const r=stage.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]};
 
-                <button class="tool" data-tool="eraser" title="پاک‌کن">
-                    <span>⌫</span>
-                    <small>پاک‌کن</small>
-                </button>
+/* ---------- صفحه‌ها ---------- */
+function newPage(){
+  const el=document.createElement('div');el.className='page';
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const tl=document.createElement('div');tl.className='tl';
+  el.append(cv,tl);stage.append(el);
+  const p={el,cv,ctx:cv.getContext('2d'),tl};
+  bind(p);pages.push(p);return p;
+}
+function show(i){
+  cur=i;pages.forEach((p,j)=>p.el.classList.toggle('on',j===i));
+  setActive(null);
+  $('#lbl').textContent=`صفحه ${fa(i+1)} از ${fa(pages.length)}`;
+  $('#prev').disabled=i===0;$('#next').disabled=i===pages.length-1;
+  $('#del').disabled=pages.length===1;
+  const d=$('#dots');d.innerHTML='';
+  pages.forEach((_,j)=>{const b=document.createElement('button');b.className='dot'+(j===i?' on':'');b.textContent=fa(j+1);b.onclick=()=>show(j);d.append(b)});
+}
 
-                <button class="tool" data-tool="select" title="انتخاب">
-                    <span>↖</span>
-                    <small>انتخاب</small>
-                </button>
-            </div>
+/* ---------- نقاشی ---------- */
+function bind(p){
+  const cv=p.cv,ctx=p.ctx;
+  const seg=(a,b)=>{
+    ctx.globalCompositeOperation=tool==='eraser'?'destination-out':'source-over';
+    ctx.strokeStyle=color;ctx.lineWidth=sizes[tool];ctx.lineCap=ctx.lineJoin='round';
+    ctx.beginPath();ctx.moveTo(mid[0],mid[1]);
+    const m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+    ctx.quadraticCurveTo(a[0],a[1],m[0],m[1]);ctx.stroke();mid=m;
+  };
+  cv.addEventListener('pointerdown',e=>{
+    const q=pt(e);
+    if(tool==='text'){addText(p,q[0],q[1]);e.preventDefault();return}
+    setActive(null);
+    drawing=true;cv.setPointerCapture(e.pointerId);
+    last=mid=q;
+    ctx.globalCompositeOperation=tool==='eraser'?'destination-out':'source-over';
+    ctx.fillStyle=color;ctx.beginPath();ctx.arc(q[0],q[1],sizes[tool]/2,0,7);ctx.fill();
+  });
+  cv.addEventListener('pointermove',e=>{
+    const q=pt(e);moveCur(q);
+    if(!drawing)return;
+    seg(last,q);last=q;
+  });
+  const up=()=>{drawing=false};
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  cv.addEventListener('pointerleave',()=>{if(!drawing)curEl.style.display='none'});
+}
+function moveCur(q){
+  if(tool==='text'){curEl.style.display='none';return}
+  const s=sizes[tool];
+  Object.assign(curEl.style,{display:'block',left:q[0]+'px',top:q[1]+'px',width:s+'px',height:s+'px',
+    background:tool==='eraser'?'rgba(255,255,255,.7)':color,border:tool==='eraser'?'2px solid #8a90a8':'0'});
+}
 
-            <div class="separator"></div>
+/* ---------- متن ---------- */
+function setActive(tb){
+  if(active)active.classList.remove('sel');
+  active=tb;if(tb)tb.classList.add('sel');
+}
+function addText(p,x,y){
+  const tb=document.createElement('div');tb.className='tb';
+  tb.style.left=Math.max(0,x-10)+'px';tb.style.top=Math.max(0,y-sizes.text)+'px';
+  tb.style.fontSize=sizes.text+'px';tb.style.color=color;
+  tb.innerHTML='<div class="ctl"><span class="mv" title="جابه‌جایی">✥</span><span class="x" title="حذف">✕</span></div><div class="txt" contenteditable="true" dir="auto"></div>';
+  p.tl.append(tb);
+  const t=tb.querySelector('.txt'),mv=tb.querySelector('.mv');
+  t.addEventListener('focus',()=>{setActive(tb);syncSlider()});
+  t.addEventListener('blur',()=>{if(!t.innerText.trim())tb.remove()});
+  tb.querySelector('.x').onclick=()=>{tb.remove();if(active===tb)active=null};
+  let sx,sy,ox,oy,dr=false;
+  mv.addEventListener('pointerdown',e=>{dr=true;mv.setPointerCapture(e.pointerId);sx=e.clientX;sy=e.clientY;ox=tb.offsetLeft;oy=tb.offsetTop;setActive(tb);e.preventDefault()});
+  mv.addEventListener('pointermove',e=>{if(!dr)return;const k=W/stage.getBoundingClientRect().width;
+    tb.style.left=ox+(e.clientX-sx)*k+'px';tb.style.top=oy+(e.clientY-sy)*k+'px'});
+  mv.addEventListener('pointerup',()=>{dr=false;t.focus()});
+  setActive(tb);t.focus();
+}
 
-            <div class="tool-group shapes">
-                <span class="group-title">اشکال</span>
+/* ---------- ابزارها ---------- */
+function syncSlider(){
+  const [mn,mx,l]=RANGE[tool],s=$('#size');
+  s.min=mn;s.max=mx;
+  s.value=(tool==='text'&&active)?parseFloat(active.style.fontSize):sizes[tool];
+  $('#slbl').textContent=l;$('#sval').textContent=fa(Math.round(s.value));
+}
+document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{
+  tool=b.dataset.tool;
+  document.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('on',x===b));
+  if(tool!=='text')setActive(null);
+  stage.style.cursor=tool==='text'?'text':'none';
+  curEl.style.display='none';syncSlider();
+});
+document.querySelectorAll('.sw').forEach(b=>b.onclick=()=>{
+  color=b.dataset.c;
+  document.querySelectorAll('.sw').forEach(x=>x.classList.toggle('on',x===b));
+  if(active)active.style.color=color;
+});
+$('#size').oninput=e=>{
+  const v=+e.target.value;$('#sval').textContent=fa(v);
+  if(tool==='text'){sizes.text=v;if(active)active.style.fontSize=v+'px'}else sizes[tool]=v;
+};
+stage.style.cursor='none';
 
-                <button class="tool" data-tool="line" title="خط">
-                    <span>／</span>
-                    <small>خط</small>
-                </button>
+/* ---------- پنجره تأیید ---------- */
+function ask(q){return new Promise(r=>{
+  $('#mq').textContent=q;$('#modal').classList.add('on');
+  const done=v=>{$('#modal').classList.remove('on');r(v)};
+  $('#yes').onclick=()=>done(true);$('#no').onclick=()=>done(false);
+})}
+function toast(m,ms=0){const t=$('#toast');t.textContent=m;t.style.display='block';if(ms)setTimeout(()=>t.style.display='none',ms)}
 
-                <button class="tool" data-tool="rect" title="مستطیل">
-                    <span>▭</span>
-                    <small>مستطیل</small>
-                </button>
+$('#clear').onclick=async()=>{
+  if(!await ask('کل این تخته (نوشته‌ها، نقاشی‌ها و متن‌ها) به‌طور کامل پاک شود؟'))return;
+  const p=pages[cur];p.ctx.clearRect(0,0,W,H);p.tl.innerHTML='';active=null;
+};
+$('#add').onclick=()=>{newPage();show(pages.length-1)};
+$('#prev').onclick=()=>show(cur-1);
+$('#next').onclick=()=>show(cur+1);
+$('#del').onclick=async()=>{
+  if(pages.length<2||!await ask(`صفحه ${fa(cur+1)} حذف شود؟`))return;
+  pages[cur].el.remove();pages.splice(cur,1);show(Math.min(cur,pages.length-1));
+};
+addEventListener('keydown',e=>{
+  if(e.target.isContentEditable||$('#modal').classList.contains('on'))return;
+  if(e.key==='ArrowRight'&&cur>0)show(cur-1);
+  if(e.key==='ArrowLeft'&&cur<pages.length-1)show(cur+1);
+});
 
-                <button class="tool" data-tool="square" title="مربع">
-                    <span>□</span>
-                    <small>مربع</small>
-                </button>
+/* ---------- خروجی PDF (بدون کتابخانه) ---------- */
+function buildPDF(jpgs,pw,ph){
+  const enc=new TextEncoder(),parts=[],offs=[];let off=0;
+  const push=d=>{if(typeof d==='string')d=enc.encode(d);parts.push(d);off+=d.length};
+  const obj=(id,body)=>{offs[id]=off;push(`${id} 0 obj\n${body}\nendobj\n`)};
+  const n=jpgs.length,PW=960,PH=Math.round(960*ph/pw);
+  push('%PDF-1.4\n');
+  obj(1,'<</Type/Catalog/Pages 2 0 R>>');
+  obj(2,`<</Type/Pages/Count ${n}/Kids[${jpgs.map((_,i)=>(3+3*i)+' 0 R').join(' ')}]>>`);
+  jpgs.forEach((j,i)=>{
+    const p=3+3*i,c=`q ${PW} 0 0 ${PH} 0 0 cm /Im0 Do Q`;
+    obj(p,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${PW} ${PH}]/Resources<</XObject<</Im0 ${p+2} 0 R>>>>/Contents ${p+1} 0 R>>`);
+    obj(p+1,`<</Length ${c.length}>>\nstream\n${c}\nendstream`);
+    offs[p+2]=off;
+    push(`${p+2} 0 obj\n<</Type/XObject/Subtype/Image/Width ${pw}/Height ${ph}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${j.length}>>\nstream\n`);
+    push(j);push('\nendstream\nendobj\n');
+  });
+  const total=3*n+3,xo=off;let x=`xref\n0 ${total}\n0000000000 65535 f \n`;
+  for(let i=1;i<total;i++)x+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
+  push(x+`trailer\n<</Size ${total}/Root 1 0 R>>\nstartxref\n${xo}\n%%EOF`);
+  return new Blob(parts,{type:'application/pdf'});
+}
+$('#pdf').onclick=async()=>{
+  toast('در حال ساخت PDF…');setActive(null);
+  try{
+    if(document.fonts)await document.fonts.ready;
+    const jpgs=[];
+    for(const p of pages){
+      const c=document.createElement('canvas');c.width=W;c.height=H;
+      const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(p.cv,0,0);
+      p.tl.querySelectorAll('.tb').forEach(tb=>{
+        const t=tb.querySelector('.txt'),fs=parseFloat(tb.style.fontSize),lh=fs*1.6;
+        x.font=`${fs}px Vazirmatn,Tahoma,"Segoe UI",sans-serif`;x.fillStyle=tb.style.color;x.textBaseline='middle';
+        const left=tb.offsetLeft+10,right=left+t.offsetWidth,top=tb.offsetTop+6;
+        t.innerText.replace(/\n+$/,'').split('\n').forEach((ln,i)=>{
+          const rtl=/[\u0600-\u06FF]/.test(ln);
+          x.direction=rtl?'rtl':'ltr';x.textAlign=rtl?'right':'left';
+          x.fillText(ln,rtl?right:left,top+i*lh+lh/2);
+        });
+      });
+      const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));
+      jpgs.push(new Uint8Array(await b.arrayBuffer()));
+    }
+    const url=URL.createObjectURL(buildPDF(jpgs,W,H));
+    const a=document.createElement('a');a.href=url;a.download='whiteboard.pdf';a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),4000);
+    toast('✅ فایل PDF آماده شد',2500);
+  }catch(err){toast('خطا در ساخت PDF',3000)}
+};
 
-                <button class="tool" data-tool="circle" title="دایره">
-                    <span>◯</span>
-                    <small>دایره</small>
-                </button>
-            </div>
-
-            <div class="separator"></div>
-
-            <div class="tool-group">
-                <span class="group-title">افزودن</span>
-
-                <label class="tool upload-tool" for="image-upload">
-                    <span>▧</span>
-                    <small>افزودن عکس</small>
-                </label>
-
-                <input type="file" id="image-upload" accept="image/*" hidden>
-            </div>
-
-        </section>
-
-        <!-- Workspace -->
-        <section class="workspace">
-
-            <div class="board-wrapper">
-
-                <div class="board-heading">
-                    <div>
-                        <h2>بوم طراحی</h2>
-                        <span id="board-info">1200 × 800 پیکسل</span>
-                    </div>
-
-                    <div class="board-actions">
-                        <button class="btn btn-light" id="delete-image">
-                            حذف تصویر انتخاب‌شده
-                        </button>
-                    </div>
-                </div>
-
-                <div class="board-scroll">
-                    <div class="board" id="board">
-
-                        <canvas id="canvas"></canvas>
-
-                        <div id="image-layer"></div>
-
-                    </div>
-                </div>
-
-            </div>
-
-            <!-- Settings -->
-            <aside class="settings">
-
-                <div class="panel">
-                    <h3>تنظیمات ابزار</h3>
-
-                    <div class="setting-item">
-                        <label for="color">رنگ ابزار</label>
-
-                        <div class="color-control">
-                            <input type="color" id="color" value="#303030">
-                            <span id="color-value">#303030</span>
-                        </div>
-                    </div>
-
-                    <div class="setting-item">
-                        <div class="setting-label">
-                            <label for="brush-width">ضخامت قلم</label>
-                            <span id="width-value">4 px</span>
-                        </div>
-
-                        <input type="range" id="brush-width"
-                            min="1" max="100" value="4">
-                    </div>
-
-                    <div class="setting-item">
-                        <div class="setting-label">
-                            <label for="opacity">شفافیت</label>
-                            <span id="opacity-value">100%</span>
-                        </div>
-
-                        <input type="range" id="opacity"
-                            min="1" max="100" value="100">
-                    </div>
-                </div>
-
-                <div class="panel">
-                    <h3>اندازه بوم</h3>
-
-                    <div class="dimensions">
-                        <div>
-                            <label for="board-width">عرض (px)</label>
-                            <input type="number" id="board-width"
-                                value="1200" min="100" max="5000">
-                        </div>
-
-                        <div>
-                            <label for="board-height">ارتفاع (px)</label>
-                            <input type="number" id="board-height"
-                                value="800" min="100" max="5000">
-                        </div>
-                    </div>
-
-                    <button class="btn btn-primary full-width" id="resize-board">
-                        اعمال اندازه جدید
-                    </button>
-                </div>
-
-                <div class="panel image-panel">
-                    <h3>تصویر انتخاب‌شده</h3>
-
-                    <p class="panel-description">
-                        برای جابه‌جایی یا تغییر اندازه، روی تصویر کلیک کن.
-                    </p>
-
-                    <div class="setting-item">
-                        <label for="image-width">عرض تصویر (px)</label>
-                        <input type="number" id="image-width" min="1">
-                    </div>
-
-                    <div class="setting-item">
-                        <label for="image-height">ارتفاع تصویر (px)</label>
-                        <input type="number" id="image-height" min="1">
-                    </div>
-
-                    <button class="btn btn-light full-width" id="apply-image-size">
-                        اعمال اندازه تصویر
-                    </button>
-                </div>
-
-                <div class="panel">
-                    <h3>خروجی گرفتن</h3>
-
-                    <div class="setting-item">
-                        <label for="format">فرمت تصویر</label>
-
-                        <select id="format">
-                            <option value="image/png">PNG</option>
-                            <option value="image/jpeg">JPG</option>
-                            <option value="image/webp">WebP</option>
-                        </select>
-                    </div>
-
-                    <div class="setting-item">
-                        <div class="setting-label">
-                            <label for="quality">کیفیت خروجی</label>
-                            <span id="quality-value">100%</span>
-                        </div>
-
-                        <input type="range" id="quality"
-                            min="10" max="100" value="100">
-                    </div>
-
-                    <button class="btn btn-primary full-width" id="export">
-                        دریافت تصویر
-                    </button>
-                </div>
-
-            </aside>
-
-        </section>
-
-        <footer class="footer">
-            ساخته شده توسط محمد عطری
-        </footer>
-
-    </main>
-    <script src="./assets/js/script.js"></script>
+newPage();fit();show(0);syncSlider();
+</script>
 </body>
 </html>
