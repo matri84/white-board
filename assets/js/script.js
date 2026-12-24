@@ -1,1031 +1,217 @@
-const canvas = document.querySelector("#canvas");
-let ctx = canvas.getContext("2d");
-const board = document.querySelector("#board");
-const imageLayer = document.querySelector("#image-layer");
+const W=1600,H=900,$=s=>document.querySelector(s);
+const fa=n=>String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
+const RANGE={pen:[1,30,'ضخامت'],eraser:[10,120,'اندازه پاک‌کن'],text:[14,100,'اندازه قلم']};
+const sizes={pen:5,eraser:40,text:32};
+let color='#1b2a6b',tool='pen',pages=[],cur=0,active=null,scale=1,drawing=false,last,mid;
+const stage=$('#stage'),wrap=$('#wrap'),curEl=$('#cur');
 
-const colorInput = document.querySelector("#color");
-const widthInput = document.querySelector("#brush-width");
-const opacityInput = document.querySelector("#opacity");
+/* ---------- چیدمان تمام‌صفحه ---------- */
+function fit(){
+  const w=wrap.clientWidth-24,h=wrap.clientHeight-24;
+  scale=Math.min(w/W,h/H);
+  stage.style.transform=`scale(${scale})`;
+  stage.style.left=(wrap.clientWidth-W*scale)/2+'px';
+  stage.style.top=(wrap.clientHeight-H*scale)/2+'px';
+}
+addEventListener('resize',fit);
 
-const widthValue = document.querySelector("#width-value");
-const opacityValue = document.querySelector("#opacity-value");
-const colorValue = document.querySelector("#color-value");
+const pt=e=>{const r=stage.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]};
 
-const boardWidthInput = document.querySelector("#board-width");
-const boardHeightInput = document.querySelector("#board-height");
-
-const imageWidthInput = document.querySelector("#image-width");
-const imageHeightInput = document.querySelector("#image-height");
-
-const imageUpload = document.querySelector("#image-upload");
-
-let boardWidth = 1200;
-let boardHeight = 800;
-
-let currentTool = "brush";
-let currentColor = "#303030";
-let brushWidth = 4;
-let opacity = 1;
-
-let isDrawing = false;
-let startPoint = null;
-let lastPoint = null;
-let previewCanvas = null;
-
-let selectedImage = null;
-let imageObjects = [];
-let imageId = 0;
-
-let history = [];
-let historyIndex = -1;
-
-const MAX_HISTORY = 30;
-
-const dpr = Math.max(1, window.devicePixelRatio || 1);
-
-function setupCanvas() {
-
-    canvas.width = Math.round(boardWidth * dpr);
-    canvas.height = Math.round(boardHeight * dpr);
-
-    ctx = canvas.getContext("2d");
-
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    board.style.aspectRatio = `${boardWidth} / ${boardHeight}`;
-
-    boardWidthInput.value = boardWidth;
-    boardHeightInput.value = boardHeight;
-
-    document.querySelector("#board-info").textContent =
-        `${boardWidth} × ${boardHeight} پیکسل`;
-
-    updateImagePositions();
+/* ---------- صفحه‌ها ---------- */
+function newPage(){
+  const el=document.createElement('div');el.className='page';
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const il=document.createElement('div');il.className='il';
+  const tl=document.createElement('div');tl.className='tl';
+  el.append(il,cv,tl);stage.append(el);
+  const p={el,cv,ctx:cv.getContext('2d'),tl,il};
+  bind(p);pages.push(p);return p;
+}
+function show(i){
+  cur=i;pages.forEach((p,j)=>{p.el.classList.toggle('on',j===i);p.el.classList.toggle('edit-images',tool==='select');});
+  setActive(null);
+  $('#lbl').textContent=`صفحه ${fa(i+1)} از ${fa(pages.length)}`;
+  $('#prev').disabled=i===0;$('#next').disabled=i===pages.length-1;
+  $('#del').disabled=pages.length===1;
+  const d=$('#dots');d.innerHTML='';
+  pages.forEach((_,j)=>{const b=document.createElement('button');b.className='dot'+(j===i?' on':'');b.textContent=fa(j+1);b.onclick=()=>show(j);d.append(b)});
 }
 
-function getPointerPosition(e) {
-
-    const rect = canvas.getBoundingClientRect();
-
-    return {
-        x: (e.clientX - rect.left) * boardWidth / rect.width,
-        y: (e.clientY - rect.top) * boardHeight / rect.height
-    };
+/* ---------- نقاشی ---------- */
+function bind(p){
+  const cv=p.cv,ctx=p.ctx;
+  const seg=(a,b)=>{
+    ctx.globalCompositeOperation=tool==='eraser'?'destination-out':'source-over';
+    ctx.strokeStyle=color;ctx.lineWidth=sizes[tool];ctx.lineCap=ctx.lineJoin='round';
+    ctx.beginPath();ctx.moveTo(mid[0],mid[1]);
+    const m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+    ctx.quadraticCurveTo(a[0],a[1],m[0],m[1]);ctx.stroke();mid=m;
+  };
+  cv.addEventListener('pointerdown',e=>{
+    const r=stage.getBoundingClientRect();p.rect=r;const q=[(e.clientX-r.left)/scale,(e.clientY-r.top)/scale];
+    if(tool==='image'||tool==='select')return;
+    if(tool==='text'){addText(p,q[0],q[1]);e.preventDefault();return}
+    setActive(null);
+    drawing=true;cv.setPointerCapture(e.pointerId);
+    last=mid=q;
+    ctx.globalCompositeOperation=tool==='eraser'?'destination-out':'source-over';
+    ctx.fillStyle=color;ctx.beginPath();ctx.arc(q[0],q[1],sizes[tool]/2,0,7);ctx.fill();
+  });
+  cv.addEventListener('pointermove',e=>{
+    const r=p.rect||stage.getBoundingClientRect();const events=drawing&&e.getCoalescedEvents?e.getCoalescedEvents():[e];for(const ev of (events.length?events:[e])){const q=[(ev.clientX-r.left)/scale,(ev.clientY-r.top)/scale];if(drawing){seg(last,q);last=q;}if(ev===events[events.length-1])moveCur(q);}
+  });
+  const up=()=>{drawing=false};
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  cv.addEventListener('pointerleave',()=>{if(!drawing)curEl.style.display='none'});
+}
+function moveCur(q){
+  if(tool==='text'||tool==='image'||tool==='select'){curEl.style.display='none';return}
+  const s=sizes[tool];
+  Object.assign(curEl.style,{display:'block',left:q[0]+'px',top:q[1]+'px',width:s+'px',height:s+'px',
+    background:tool==='eraser'?'rgba(255,255,255,.7)':color,border:tool==='eraser'?'2px solid #8a90a8':'0'});
 }
 
-function applyBrushSettings() {
-
-    ctx.lineWidth = brushWidth;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.globalAlpha = opacity;
-    ctx.strokeStyle = currentColor;
-    ctx.fillStyle = currentColor;
-    ctx.globalCompositeOperation = "source-over";
+/* ---------- تصاویر ---------- */
+$('#upload').onchange=e=>{
+ const f=e.target.files[0];if(!f)return;
+ const img=new Image(),url=URL.createObjectURL(f);
+ img.onload=()=>{URL.revokeObjectURL(url);const p=pages[cur],b=document.createElement('div');b.className='ib';
+ const w=Math.min(500,img.naturalWidth,W),h=w*img.naturalHeight/img.naturalWidth;
+ Object.assign(b.style,{left:'550px',top:Math.max(35,(H-h)/2)+'px',width:w+'px',height:h+'px'});
+ b.innerHTML='<div class="ctl"><span class="mv" title="جابه‌جایی">✥</span><span class="x" title="حذف">✕</span></div>'+['n','s','e','w','nw','ne','sw','se'].map(d=>'<span class="resize" data-dir="'+d+'" title="تغییر اندازه"></span>').join('');
+ b.prepend(img);p.il.append(b);
+ b.addEventListener('pointerdown',ev=>{setActive(b);if(ev.target===b||ev.target===img)startDrag(ev,b,null);});
+ b.querySelector('.x').onclick=()=>{b.remove();setActive(null)};
+ const startDrag=(ev,handle,dir)=>{ev.stopPropagation();ev.preventDefault();setActive(b);handle.setPointerCapture(ev.pointerId);const sx=ev.clientX,sy=ev.clientY,ox=b.offsetLeft,oy=b.offsetTop,ow=b.offsetWidth,oh=b.offsetHeight,k=1/scale;const move=e=>{const dx=(e.clientX-sx)*k,dy=(e.clientY-sy)*k;if(!dir){b.style.left=ox+dx+'px';b.style.top=oy+dy+'px';return;}let l=ox,t=oy,r=ox+ow,bt=oy+oh;if(dir.includes('e'))r=Math.max(l+30,r+dx);if(dir.includes('w'))l=Math.min(r-30,l+dx);if(dir.includes('s'))bt=Math.max(t+30,bt+dy);if(dir.includes('n'))t=Math.min(bt-30,t+dy);Object.assign(b.style,{left:l+'px',top:t+'px',width:(r-l)+'px',height:(bt-t)+'px'});};const stop=()=>{handle.removeEventListener('pointermove',move);handle.removeEventListener('pointerup',stop);handle.removeEventListener('pointercancel',stop);};handle.addEventListener('pointermove',move);handle.addEventListener('pointerup',stop);handle.addEventListener('pointercancel',stop);};
+ b.querySelector('.mv').onpointerdown=ev=>startDrag(ev,ev.currentTarget,null);
+ b.querySelectorAll('.resize').forEach(h=>h.onpointerdown=ev=>startDrag(ev,h,h.dataset.dir));setTool('select');setActive(b);
+ };
+ img.onerror=()=>{URL.revokeObjectURL(url);toast('تصویر قابل خواندن نیست',3000)};
+ img.src=url;e.target.value='';
+};
+/* ---------- متن ---------- */
+function setActive(tb){
+  if(active)active.classList.remove('sel');
+  active=tb;if(tb)tb.classList.add('sel');
+}
+function addText(p,x,y){
+  const tb=document.createElement('div');tb.className='tb';
+  tb.style.left=Math.max(0,x-10)+'px';tb.style.top=Math.max(0,y-sizes.text)+'px';
+  tb.style.fontSize=sizes.text+'px';tb.style.color=color;
+  tb.innerHTML='<div class="ctl"><span class="mv" title="جابه‌جایی">✥</span><span class="x" title="حذف">✕</span></div><div class="txt" contenteditable="true" dir="auto"></div>';
+  p.tl.append(tb);
+  const t=tb.querySelector('.txt'),mv=tb.querySelector('.mv');
+  t.addEventListener('focus',()=>{setActive(tb);syncSlider()});
+  t.addEventListener('blur',()=>{if(!t.innerText.trim())tb.remove()});
+  tb.querySelector('.x').onclick=()=>{tb.remove();if(active===tb)active=null};
+  let sx,sy,ox,oy,dr=false;
+  mv.addEventListener('pointerdown',e=>{dr=true;mv.setPointerCapture(e.pointerId);sx=e.clientX;sy=e.clientY;ox=tb.offsetLeft;oy=tb.offsetTop;setActive(tb);e.preventDefault()});
+  mv.addEventListener('pointermove',e=>{if(!dr)return;const k=W/stage.getBoundingClientRect().width;
+    tb.style.left=ox+(e.clientX-sx)*k+'px';tb.style.top=oy+(e.clientY-sy)*k+'px'});
+  mv.addEventListener('pointerup',()=>{dr=false;t.focus()});
+  setActive(tb);t.focus();
 }
 
-function drawShape(tool, start, end) {
-
-    let x = end.x - start.x;
-    let y = end.y - start.y;
-
-    ctx.beginPath();
-
-    if (tool === "line") {
-
-        ctx.moveTo(start.x, start.y);
-        ctx.lineTo(end.x, end.y);
-
-    }
-
-    else if (tool === "rect") {
-
-        ctx.rect(start.x, start.y, x, y);
-
-    }
-
-    else if (tool === "square") {
-
-        const size = Math.max(Math.abs(x), Math.abs(y));
-
-        const sx = x < 0 ? -1 : 1;
-        const sy = y < 0 ? -1 : 1;
-
-        ctx.rect(
-            start.x,
-            start.y,
-            size * sx,
-            size * sy
-        );
-
-    }
-
-    else if (tool === "circle") {
-
-        const radius = Math.sqrt(x * x + y * y);
-
-        ctx.arc(start.x, start.y, radius, 0, Math.PI * 2);
-
-    }
-
-    ctx.stroke();
+/* ---------- ابزارها ---------- */
+function syncSlider(){
+  const [mn,mx,l]=RANGE[tool]||RANGE.pen,s=$('#size');
+  s.min=mn;s.max=mx;
+  s.value=(tool==='text'&&active)?parseFloat(active.style.fontSize):sizes[tool];
+  $('#slbl').textContent=l;$('#sval').textContent=fa(Math.round(s.value));
 }
+function setTool(t){
+  tool=t;pages.forEach(p=>p.el.classList.toggle('edit-images',t==='select'));const b=document.querySelector('[data-tool="'+t+'"]');
+  document.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('on',x===b));
+  if(tool!=='text'&&tool!=='select')setActive(null);
+  stage.style.cursor=tool==='text'?'text':tool==='select'?'default':'none';
+  curEl.style.display='none';syncSlider();
+}
+document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{if(b.dataset.tool==='image'){$('#upload').click();return;}setTool(b.dataset.tool);});
+document.querySelectorAll('.sw').forEach(b=>b.onclick=()=>{
+  color=b.dataset.c;
+  document.querySelectorAll('.sw').forEach(x=>x.classList.toggle('on',x===b));
+  if(active&&active.classList.contains('tb'))active.style.color=color;
+});
+$('#size').oninput=e=>{
+  const v=+e.target.value;$('#sval').textContent=fa(v);
+  if(tool==='text'){sizes.text=v;if(active&&active.classList.contains('tb'))active.style.fontSize=v+'px'}else sizes[tool]=v;
+};
+stage.style.cursor='none';
 
-canvas.addEventListener("pointerdown", (e) => {
+/* ---------- پنجره تأیید ---------- */
+function ask(q){return new Promise(r=>{
+  $('#mq').textContent=q;$('#modal').classList.add('on');
+  const done=v=>{$('#modal').classList.remove('on');r(v)};
+  $('#yes').onclick=()=>done(true);$('#no').onclick=()=>done(false);
+})}
+function toast(m,ms=0){const t=$('#toast');t.textContent=m;t.style.display='block';if(ms)setTimeout(()=>t.style.display='none',ms)}
 
-    if (currentTool === "select") return;
-
-    e.preventDefault();
-
-    canvas.setPointerCapture(e.pointerId);
-
-    isDrawing = true;
-
-    startPoint = getPointerPosition(e);
-    lastPoint = startPoint;
-
-    applyBrushSettings();
-
-    if (["rect", "square", "circle", "line"].includes(currentTool)) {
-
-        previewCanvas = document.createElement("canvas");
-
-        previewCanvas.width = boardWidth;
-        previewCanvas.height = boardHeight;
-
-        previewCanvas.getContext("2d").drawImage(
-            canvas,
-            0, 0,
-            boardWidth,
-            boardHeight
-        );
-
-    }
-
-    else {
-
-        ctx.beginPath();
-        ctx.moveTo(startPoint.x, startPoint.y);
-
-    }
-
+$('#clear').onclick=async()=>{
+  if(!await ask('کل این تخته (نوشته‌ها، نقاشی‌ها و متن‌ها) به‌طور کامل پاک شود؟'))return;
+  const p=pages[cur];p.ctx.clearRect(0,0,W,H);p.tl.innerHTML='';p.il.innerHTML='';active=null;
+};
+$('#add').onclick=()=>{newPage();show(pages.length-1)};
+$('#prev').onclick=()=>show(cur-1);
+$('#next').onclick=()=>show(cur+1);
+$('#del').onclick=async()=>{
+  if(pages.length<2||!await ask(`صفحه ${fa(cur+1)} حذف شود؟`))return;
+  pages[cur].el.remove();pages.splice(cur,1);show(Math.min(cur,pages.length-1));
+};
+addEventListener('keydown',e=>{
+  if(e.target.isContentEditable||$('#modal').classList.contains('on'))return;
+  if(e.key==='ArrowRight'&&cur>0)show(cur-1);
+  if(e.key==='ArrowLeft'&&cur<pages.length-1)show(cur+1);
 });
 
-canvas.addEventListener("pointermove", (e) => {
-
-    if (!isDrawing) return;
-
-    const point = getPointerPosition(e);
-
-    if (currentTool === "brush") {
-
-        applyBrushSettings();
-
-        ctx.beginPath();
-        ctx.moveTo(lastPoint.x, lastPoint.y);
-        ctx.lineTo(point.x, point.y);
-        ctx.stroke();
-        lastPoint = point;
-    }
-
-    else if (currentTool === "eraser") {
-
-        ctx.save();
-
-        ctx.globalAlpha = 1;
-        ctx.globalCompositeOperation = "destination-out";
-        ctx.lineWidth = brushWidth;
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-
-        ctx.beginPath();
-        ctx.moveTo(lastPoint.x, lastPoint.y);
-        ctx.lineTo(point.x, point.y);
-        ctx.stroke();
-
-        ctx.restore();
-
-        lastPoint = point;
-
-    }
-
-    else {
-
-        const previewCtx = canvas.getContext("2d");
-
-        previewCtx.clearRect(0, 0, boardWidth, boardHeight);
-
-        previewCtx.drawImage(previewCanvas, 0, 0);
-
-        applyBrushSettings();
-
-        drawShape(currentTool, startPoint, point);
-
-    }
-
-});
-
-function stopDrawing(e) {
-
-    if (!isDrawing) return;
-
-    isDrawing = false;
-
-    if (["rect", "square", "circle", "line"].includes(currentTool)) {
-
-        const point = getPointerPosition(e);
-
-        ctx.clearRect(0, 0, boardWidth, boardHeight);
-
-        ctx.drawImage(previewCanvas, 0, 0);
-
-        applyBrushSettings();
-
-        drawShape(currentTool, startPoint, point);
-
-    }
-
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = "source-over";
-
-    previewCanvas = null;
-
-    saveHistory();
-
+/* ---------- خروجی PDF (بدون کتابخانه) ---------- */
+function buildPDF(jpgs,pw,ph){
+  const enc=new TextEncoder(),parts=[],offs=[];let off=0;
+  const push=d=>{if(typeof d==='string')d=enc.encode(d);parts.push(d);off+=d.length};
+  const obj=(id,body)=>{offs[id]=off;push(`${id} 0 obj\n${body}\nendobj\n`)};
+  const n=jpgs.length,PW=960,PH=Math.round(960*ph/pw);
+  push('%PDF-1.4\n');
+  obj(1,'<</Type/Catalog/Pages 2 0 R>>');
+  obj(2,`<</Type/Pages/Count ${n}/Kids[${jpgs.map((_,i)=>(3+3*i)+' 0 R').join(' ')}]>>`);
+  jpgs.forEach((j,i)=>{
+    const p=3+3*i,c=`q ${PW} 0 0 ${PH} 0 0 cm /Im0 Do Q`;
+    obj(p,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${PW} ${PH}]/Resources<</XObject<</Im0 ${p+2} 0 R>>>>/Contents ${p+1} 0 R>>`);
+    obj(p+1,`<</Length ${c.length}>>\nstream\n${c}\nendstream`);
+    offs[p+2]=off;
+    push(`${p+2} 0 obj\n<</Type/XObject/Subtype/Image/Width ${pw}/Height ${ph}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${j.length}>>\nstream\n`);
+    push(j);push('\nendstream\nendobj\n');
+  });
+  const total=3*n+3,xo=off;let x=`xref\n0 ${total}\n0000000000 65535 f \n`;
+  for(let i=1;i<total;i++)x+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
+  push(x+`trailer\n<</Size ${total}/Root 1 0 R>>\nstartxref\n${xo}\n%%EOF`);
+  return new Blob(parts,{type:'application/pdf'});
 }
-
-canvas.addEventListener("pointerup", stopDrawing);
-canvas.addEventListener("pointercancel", stopDrawing);
-
-document.querySelectorAll("[data-tool]").forEach(button => {
-
-    button.addEventListener("click", () => {
-
-        currentTool = button.dataset.tool;
-
-        document.querySelectorAll("[data-tool]").forEach(item => {
-            item.classList.remove("active");
+$('#pdf').onclick=async()=>{
+  const name=prompt('نام فایل PDF را وارد کنید:','whiteboard');if(name===null)return;
+  toast('در حال ساخت PDF…');setActive(null);
+  try{
+    if(document.fonts)await document.fonts.ready;
+    const jpgs=[];
+    for(const p of pages){
+      const c=document.createElement('canvas');c.width=W;c.height=H;
+      const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);p.il.querySelectorAll('.ib').forEach(b=>x.drawImage(b.querySelector('img'),b.offsetLeft,b.offsetTop,b.offsetWidth,b.offsetHeight));x.drawImage(p.cv,0,0);
+      p.tl.querySelectorAll('.tb').forEach(tb=>{
+        const t=tb.querySelector('.txt'),fs=parseFloat(tb.style.fontSize),lh=fs*1.6;
+        x.font=`${fs}px Vazirmatn,Tahoma,"Segoe UI",sans-serif`;x.fillStyle=tb.style.color;x.textBaseline='middle';
+        const left=tb.offsetLeft+10,right=left+t.offsetWidth,top=tb.offsetTop+6;
+        t.innerText.replace(/\n+$/,'').split('\n').forEach((ln,i)=>{
+          const rtl=/[\u0600-\u06FF]/.test(ln);
+          x.direction=rtl?'rtl':'ltr';x.textAlign=rtl?'right':'left';
+          x.fillText(ln,rtl?right:left,top+i*lh+lh/2);
         });
-
-        button.classList.add("active");
-
-        canvas.style.cursor =
-            currentTool === "select" ? "default" : "crosshair";
-
-        if (currentTool !== "select") {
-            deselectImage();
-        }
-
-    });
-
-});
-
-colorInput.addEventListener("input", () => {
-
-    currentColor = colorInput.value;
-
-    colorValue.textContent = currentColor;
-
-});
-
-widthInput.addEventListener("input", () => {
-
-    brushWidth = Number(widthInput.value);
-
-    widthValue.textContent = `${brushWidth} px`;
-
-});
-
-opacityInput.addEventListener("input", () => {
-
-    opacity = Number(opacityInput.value) / 100;
-
-    opacityValue.textContent =
-        `${opacityInput.value}%`;
-
-});
-
-document.querySelector("#clear").addEventListener("click", () => {
-
-    if (!confirm("آیا مطمئنی که می‌خواهی تمام نقاشی‌های بوم پاک شوند؟")) {
-        return;
+      });
+      const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));
+      jpgs.push(new Uint8Array(await b.arrayBuffer()));
     }
-
-    ctx.clearRect(0, 0, boardWidth, boardHeight);
-
-    imageObjects.forEach(item => item.element.remove());
-
-    imageObjects = [];
-
-    selectedImage = null;
-
-    updateImageInputs();
-    saveHistory();
-});
-
-imageUpload.addEventListener("change", (e) => {
-
-    const file = e.target.files[0];
-
-    if (!file) return;
-
-    if (!file.type.startsWith("image/")) {
-        alert("لطفاً یک فایل تصویری انتخاب کن.");
-        return;
-    }
-
-    const reader = new FileReader();
-
-    reader.onload = () => {
-
-        const img = new Image();
-
-        img.onload = () => {
-
-            const maxWidth = boardWidth * 0.6;
-            const maxHeight = boardHeight * 0.6;
-
-            const scale = Math.min(
-                1,
-                maxWidth / img.naturalWidth,
-                maxHeight / img.naturalHeight
-            );
-
-            const width = img.naturalWidth * scale;
-            const height = img.naturalHeight * scale;
-
-            createImageObject(
-                reader.result,
-                (boardWidth - width) / 2,
-                (boardHeight - height) / 2,
-                width,
-                height
-            );
-
-            saveHistory();
-
-        };
-        img.src = reader.result;
-    };
-
-    reader.readAsDataURL(file);
-
-    imageUpload.value = "";
-
-});
-
-function createImageObject(src, x, y, width, height, id = null) {
-
-    const wrapper = document.createElement("div");
-
-    wrapper.className = "image-object";
-
-    const img = document.createElement("img");
-
-    img.src = src;
-    img.draggable = false;
-
-    wrapper.appendChild(img);
-
-    const handles = [
-        "top-left",
-        "top-right",
-        "bottom-left",
-        "bottom-right"
-    ];
-
-    handles.forEach(position => {
-
-        const handle = document.createElement("div");
-
-        handle.className = `resize-handle ${position}`;
-
-        wrapper.appendChild(handle);
-
-    });
-
-    const object = {
-
-        id: id ?? ++imageId,
-
-        src,
-        x,
-        y,
-        width,
-        height,
-
-        element: wrapper,
-        img
-
-    };
-
-    imageId = Math.max(imageId, object.id);
-
-    imageObjects.push(object);
-
-    imageLayer.appendChild(wrapper);
-
-    wrapper.addEventListener("pointerdown", (e) => {
-
-        e.stopPropagation();
-
-        selectImage(object);
-
-        const handle = e.target.closest(".resize-handle");
-
-        if (handle) {
-
-            startImageResize(e, object, handle);
-
-        } else {
-
-            startImageMove(e, object);
-
-        }
-
-    });
-
-    updateImagePositions();
-
-    return object;
-
-}
-
-function updateImagePositions() {
-
-    imageObjects.forEach(object => {
-
-        object.element.style.left =
-            `${object.x / boardWidth * 100}%`;
-
-        object.element.style.top =
-            `${object.y / boardHeight * 100}%`;
-
-        object.element.style.width =
-            `${object.width / boardWidth * 100}%`;
-
-        object.element.style.height =
-            `${object.height / boardHeight * 100}%`;
-
-    });
-
-}
-
-function selectImage(object) {
-
-    deselectImage();
-
-    selectedImage = object;
-
-    object.element.classList.add("selected");
-
-    updateImageInputs();
-
-}
-
-function deselectImage() {
-
-    imageObjects.forEach(object => {
-
-        object.element.classList.remove("selected");
-
-    });
-
-    selectedImage = null;
-
-    updateImageInputs();
-
-}
-
-board.addEventListener("pointerdown", (e) => {
-
-    if (e.target === canvas || e.target === board) {
-        deselectImage();
-    }
-
-});
-
-function updateImageInputs() {
-
-    const disabled = !selectedImage;
-
-    imageWidthInput.disabled = disabled;
-    imageHeightInput.disabled = disabled;
-
-    if (selectedImage) {
-
-        imageWidthInput.value = Math.round(selectedImage.width);
-        imageHeightInput.value = Math.round(selectedImage.height);
-
-    } else {
-
-        imageWidthInput.value = "";
-        imageHeightInput.value = "";
-
-    }
-
-}
-
-function startImageMove(e, object) {
-
-    e.preventDefault();
-
-    const rect = board.getBoundingClientRect();
-
-    const startX = e.clientX;
-    const startY = e.clientY;
-
-    const originalX = object.x;
-    const originalY = object.y;
-
-    let moved = false;
-
-    function move(ev) {
-
-        const dx = (ev.clientX - startX) *
-            boardWidth / rect.width;
-
-        const dy = (ev.clientY - startY) *
-            boardHeight / rect.height;
-
-        if (Math.abs(dx) + Math.abs(dy) > 1) {
-            moved = true;
-        }
-
-        object.x = Math.max(
-            0,
-            Math.min(boardWidth - object.width, originalX + dx)
-        );
-
-        object.y = Math.max(
-            0,
-            Math.min(boardHeight - object.height, originalY + dy)
-        );
-
-        updateImagePositions();
-
-    }
-
-    function end() {
-        window.removeEventListener("pointermove", move);
-        window.removeEventListener("pointerup", end);
-        window.removeEventListener("pointercancel", end);
-        if (moved) saveHistory();
-    }
-
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", end);
-    window.addEventListener("pointercancel", end);
-
-}
-
-function startImageResize(e, object, handle) {
-
-    e.preventDefault();
-
-    const rect = board.getBoundingClientRect();
-
-    const startX = e.clientX;
-    const startY = e.clientY;
-
-    const original = {
-        x: object.x,
-        y: object.y,
-        width: object.width,
-        height: object.height
-    };
-
-    const corner = handle.classList.contains("top-left")
-        ? "top-left"
-        : handle.classList.contains("top-right")
-        ? "top-right"
-        : handle.classList.contains("bottom-left")
-        ? "bottom-left"
-        : "bottom-right";
-
-    const isLeft = corner.includes("left");
-    const isTop = corner.includes("top");
-
-    let resized = false;
-
-    function move(ev) {
-
-        const dx = (ev.clientX - startX) *
-            boardWidth / rect.width;
-
-        const dy = (ev.clientY - startY) *
-            boardHeight / rect.height;
-
-        const minSize = 10;
-
-        let left = original.x;
-        let top = original.y;
-        let right = original.x + original.width;
-        let bottom = original.y + original.height;
-
-        if (isLeft) {
-            left = Math.min(
-                right - minSize,
-                Math.max(0, original.x + dx)
-            );
-        } else {
-            right = Math.max(
-                left + minSize,
-                Math.min(boardWidth, original.x + original.width + dx)
-            );
-        }
-
-        if (isTop) {
-            top = Math.min(
-                bottom - minSize,
-                Math.max(0, original.y + dy)
-            );
-        } else {
-            bottom = Math.max(
-                top + minSize,
-                Math.min(boardHeight, original.y + original.height + dy)
-            );
-        }
-
-        object.x = left;
-        object.y = top;
-        object.width = right - left;
-        object.height = bottom - top;
-
-        resized = true;
-
-        updateImagePositions();
-
-    }
-
-    function end() {
-
-        window.removeEventListener("pointermove", move);
-        window.removeEventListener("pointerup", end);
-        window.removeEventListener("pointercancel", end);
-
-        if (resized) saveHistory();
-
-    }
-
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", end);
-    window.addEventListener("pointercancel", end);
-
-}
-
-document.querySelector("#apply-image-size").addEventListener("click", () => {
-
-    if (!selectedImage) return;
-
-    const width = Number(imageWidthInput.value);
-    const height = Number(imageHeightInput.value);
-
-    if (!Number.isFinite(width) || !Number.isFinite(height) ||
-        width < 1 || height < 1 ||
-        width > boardWidth || height > boardHeight) {
-
-        alert("ابعاد تصویر باید معتبر و در محدوده بوم باشند.");
-        return;
-
-    }
-
-    selectedImage.width = width;
-    selectedImage.height = height;
-
-    selectedImage.x = Math.min(
-        selectedImage.x,
-        boardWidth - width
-    );
-
-    selectedImage.y = Math.min(
-        selectedImage.y,
-        boardHeight - height
-    );
-
-    updateImagePositions();
-
-    updateImageInputs();
-
-    saveHistory();
-
-});
-
-document.querySelector("#delete-image").addEventListener("click", () => {
-
-    if (!selectedImage) {
-        alert("ابتدا یک تصویر را انتخاب کن.");
-        return;
-    }
-
-    selectedImage.element.remove();
-
-    imageObjects = imageObjects.filter(
-        item => item !== selectedImage
-    );
-
-    selectedImage = null;
-
-    updateImageInputs();
-
-    saveHistory();
-
-});
-
-document.querySelector("#resize-board").addEventListener("click", () => {
-
-    const newWidth = Number(boardWidthInput.value);
-    const newHeight = Number(boardHeightInput.value);
-
-    if (
-        !Number.isInteger(newWidth) ||
-        !Number.isInteger(newHeight) ||
-        newWidth < 100 ||
-        newHeight < 100 ||
-        newWidth > 5000 ||
-        newHeight > 5000
-    ) {
-
-        alert("عرض و ارتفاع باید عدد صحیح بین 100 تا 5000 باشند.");
-        return;
-
-    }
-
-    const oldWidth = boardWidth;
-    const oldHeight = boardHeight;
-
-    const temp = document.createElement("canvas");
-
-    temp.width = oldWidth;
-    temp.height = oldHeight;
-
-    temp.getContext("2d").drawImage(
-        canvas,
-        0, 0,
-        oldWidth, oldHeight
-    );
-
-    const scaleX = newWidth / oldWidth;
-    const scaleY = newHeight / oldHeight;
-
-    boardWidth = newWidth;
-    boardHeight = newHeight;
-
-    setupCanvas();
-
-    ctx.drawImage(
-        temp,
-        0, 0, oldWidth, oldHeight,
-        0, 0, newWidth, newHeight
-    );
-
-    imageObjects.forEach(object => {
-
-        object.x *= scaleX;
-        object.y *= scaleY;
-        object.width *= scaleX;
-        object.height *= scaleY;
-
-    });
-
-    updateImagePositions();
-    updateImageInputs();
-    saveHistory();
-
-});
-
-function getSnapshot() {
-
-    return {
-
-        canvas: canvas.toDataURL("image/png"),
-
-        images: imageObjects.map(object => ({
-
-            id: object.id,
-            src: object.src,
-            x: object.x,
-            y: object.y,
-            width: object.width,
-            height: object.height
-
-        })),
-
-        width: boardWidth,
-        height: boardHeight
-
-    };
-
-}
-
-function saveHistory() {
-
-    history = history.slice(0, historyIndex + 1);
-
-    history.push(getSnapshot());
-
-    if (history.length > MAX_HISTORY) {
-        history.shift();
-    }
-
-    historyIndex = history.length - 1;
-
-}
-
-function restoreSnapshot(snapshot) {
-
-    boardWidth = snapshot.width;
-    boardHeight = snapshot.height;
-
-    setupCanvas();
-
-    const img = new Image();
-
-    img.onload = () => {
-
-        ctx.clearRect(0, 0, boardWidth, boardHeight);
-
-        ctx.drawImage(img, 0, 0, boardWidth, boardHeight);
-
-    };
-
-    img.src = snapshot.canvas;
-
-    imageObjects.forEach(object => object.element.remove());
-
-    imageObjects = [];
-    selectedImage = null;
-
-    snapshot.images.forEach(item => {
-
-        createImageObject(
-            item.src,
-            item.x,
-            item.y,
-            item.width,
-            item.height,
-            item.id
-        );
-
-    });
-
-    updateImageInputs();
-
-}
-
-document.querySelector("#undo").addEventListener("click", () => {
-
-    if (historyIndex <= 0) return;
-
-    historyIndex--;
-
-    restoreSnapshot(history[historyIndex]);
-
-});
-
-document.querySelector("#redo").addEventListener("click", () => {
-
-    if (historyIndex >= history.length - 1) return;
-
-    historyIndex++;
-
-    restoreSnapshot(history[historyIndex]);
-
-});
-
-document.querySelector("#save").addEventListener("click", exportImage);
-
-document.querySelector("#export").addEventListener("click", exportImage);
-
-function exportImage() {
-
-    const format = document.querySelector("#format").value;
-
-    const quality = Number(
-        document.querySelector("#quality").value
-    ) / 100;
-
-    const output = document.createElement("canvas");
-
-    output.width = boardWidth;
-    output.height = boardHeight;
-
-    const outputCtx = output.getContext("2d");
-
-    outputCtx.fillStyle = "#ffffff";
-
-    outputCtx.fillRect(
-        0, 0,
-        boardWidth,
-        boardHeight
-    );
-
-    outputCtx.drawImage(
-        canvas,
-        0, 0,
-        canvas.width,
-        canvas.height,
-        0, 0,
-        boardWidth,
-        boardHeight
-    );
-
-    imageObjects.forEach(object => {
-
-        outputCtx.drawImage(
-            object.img,
-            object.x,
-            object.y,
-            object.width,
-            object.height
-        );
-
-    });
-
-    const extension = {
-        "image/png": "png",
-        "image/jpeg": "jpg",
-        "image/webp": "webp"
-    };
-
-    const mime = format;
-
-    output.toBlob(blob => {
-
-        if (!blob) {
-            alert("خطا در ساخت فایل خروجی.");
-            return;
-        }
-
-        if (format === "image/webp" &&
-            blob.type !== "image/webp") {
-
-            alert("مرورگر شما از خروجی WebP پشتیبانی نمی‌کند.");
-            return;
-
-        }
-
-        const url = URL.createObjectURL(blob);
-
-        const link = document.createElement("a");
-
-        link.href = url;
-
-        link.download =
-            `atri-board-${Date.now()}.${extension[mime]}`;
-
-        link.click();
-
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-
-    }, mime, quality);
-
-}
-
-const qualityInput = document.querySelector("#quality");
-
-qualityInput.addEventListener("input", () => {
-
-    document.querySelector("#quality-value").textContent =
-        `${qualityInput.value}%`;
-
-});
-
-document.addEventListener("keydown", (e) => {
-
-    if (
-        e.target.matches("input, textarea, select") ||
-        e.ctrlKey && e.key.toLowerCase() === "z" ||
-        e.ctrlKey && e.key.toLowerCase() === "y"
-    ) {
-
-        if (e.ctrlKey && e.key.toLowerCase() === "z") {
-            e.preventDefault();
-            document.querySelector("#undo").click();
-        }
-
-        if (e.ctrlKey && e.key.toLowerCase() === "y") {
-            e.preventDefault();
-            document.querySelector("#redo").click();
-        }
-
-        return;
-
-    }
-
-    if (e.key === "Delete" && selectedImage) {
-
-        document.querySelector("#delete-image").click();
-
-    }
-
-    if (e.key === "Escape") {
-
-        deselectImage();
-
-    }
-
-});
-
-setupCanvas();
-saveHistory();
+    const url=URL.createObjectURL(buildPDF(jpgs,W,H));
+    const a=document.createElement('a');a.href=url;a.download=(name.trim()||'whiteboard').replace(/\\.pdf$/i,'')+'.pdf';a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),4000);
+    toast('✅ فایل PDF آماده شد',2500);
+  }catch(err){toast('خطا در ساخت PDF',3000)}
+};
+
+newPage();fit();show(0);syncSlider();
